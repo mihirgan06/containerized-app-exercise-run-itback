@@ -205,7 +205,7 @@ function renderHistory(rows) {
     const confidence = document.createElement("span");
 
     label.textContent = item.label || "Unknown";
-    date.textContent = formatDate(item.predicted_at);
+    date.textContent = formatDate(item.timestamp || item.predicted_at);
     confidence.className = "list-confidence";
 
     const value = Number(item.confidence);
