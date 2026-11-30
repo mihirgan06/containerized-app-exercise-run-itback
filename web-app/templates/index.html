@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SnapSense</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-content">
+      <a class="brand" href="/">Snap<span>Sense</span></a>
+      <span class="header-label">IMAGE RECOGNITION DASHBOARD</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="intro">
+      <p class="eyebrow">SEE YOUR WORLD DIFFERENTLY</p>
+      <h1>What are you looking at?</h1>
+      <p>Capture a photo or upload an image to find out what SnapSense sees.</p>
+    </section>
+
+    <div class="dashboard-grid">
+      <section class="card capture-card" aria-labelledby="capture-heading">
+        <div class="card-heading">
+          <div>
+            <p class="section-label">01 / IMAGE</p>
+            <h2 id="capture-heading">Add an image</h2>
+          </div>
+        </div>
+
+        <div class="preview-area">
+          <div id="preview-placeholder" class="placeholder">
+            <span class="placeholder-icon" aria-hidden="true">✳</span>
+            <p>Your image will appear here</p>
+            <small>Use your camera or upload a file</small>
+          </div>
+          <video id="camera" autoplay playsinline hidden></video>
+          <img id="preview" alt="Selected image preview" hidden>
+        </div>
+
+        <div class="button-row">
+          <button id="start-camera" class="button button-secondary" type="button">
+            Start camera
+          </button>
+          <button id="capture-photo" class="button button-secondary" type="button" disabled>
+            Take photo
+          </button>
+          <label class="button button-secondary upload-label">
+            Upload image
+            <input
+              id="image-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+            >
+          </label>
+        </div>
+
+        <p class="file-note">JPG, PNG, or WebP · Maximum 10 MB</p>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+
+        <button id="classify" class="button button-primary" type="button" disabled>
+          Classify image <span aria-hidden="true">↗</span>
+        </button>
+      </section>
+
+      <section class="card result-card" aria-labelledby="result-heading">
+        <div>
+          <p class="section-label">02 / PREDICTION</p>
+          <h2 id="result-heading">Latest result</h2>
+        </div>
+
+        <div id="result-empty" class="result-empty">
+          <span class="result-symbol" aria-hidden="true">◎</span>
+          <p>Nothing to show yet</p>
+          <small>Your prediction will appear here after you classify an image.</small>
+        </div>
+
+        <div id="result-content" class="result-content" hidden aria-live="polite">
+          <p class="result-caption">SNAPSENSE SEES</p>
+          <h3 id="result-label"></h3>
+          <div class="confidence-row">
+            <span>Confidence</span>
+            <strong id="result-confidence"></strong>
+          </div>
+          <div class="confidence-track" aria-hidden="true">
+            <div id="confidence-fill" class="confidence-fill"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card history-card" aria-labelledby="history-heading">
+        <div class="card-heading">
+          <div>
+            <p class="section-label">03 / ACTIVITY</p>
+            <h2 id="history-heading">Recent detections</h2>
+          </div>
+          <button id="refresh" class="text-button" type="button">Refresh</button>
+        </div>
+        <div id="history" class="data-list" aria-live="polite">Loading history…</div>
+      </section>
+
+      <section class="card stats-card" aria-labelledby="stats-heading">
+        <div class="card-heading">
+          <div>
+            <p class="section-label">04 / INSIGHTS</p>
+            <h2 id="stats-heading">Most detected</h2>
+          </div>
+        </div>
+        <div id="stats" class="data-list" aria-live="polite">Loading statistics…</div>
+      </section>
+    </div>
+  </main>
+
+  <footer>SnapSense · Image recognition, made simple.</footer>
+</body>
+</html>
