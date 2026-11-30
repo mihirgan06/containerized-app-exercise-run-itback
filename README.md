@@ -17,24 +17,40 @@ SnapSense is a simple webcam and image-upload dashboard. It sends an image to a 
 - `machine-learning-client` runs pretrained MobileNetV3 Small inference and saves predictions.
 - MongoDB stores `captures` and `predictions`, linked by `capture_id`.
 
-## Run
+## Start the app
 
-Prerequisites: Docker Desktop and a webcam-enabled browser.
+You need Docker Desktop. A webcam is optional because you can also upload an
+image.
+
+1. Open a terminal in this project folder.
+2. Start the app:
+
+   ```bash
+   docker compose up --build
+   ```
+
+3. Open <http://localhost:5000> in your browser.
+4. Choose **Start camera** and allow camera access, or choose **Upload image**.
+5. Click **Classify image** to see the result.
+
+To stop the app, press `Control + C` in the terminal, then run:
 
 ```bash
-docker compose up --build
+docker compose down
 ```
 
-Open <http://localhost:5000>. Choose **Start camera** and allow browser camera access, or choose **Upload image**. Select an image and click **Classify image**. Stop with `docker compose down`; add `-v` to also remove stored database data.
+## Settings
 
-The provided Compose configuration uses:
+You do not need to change any settings for normal local use. Docker uses these
+safe local defaults:
 
 ```text
 MONGO_URI=mongodb://mongodb:27017
 ML_URL=http://ml-client:5001
 ```
 
-`env.example` records the same safe defaults. The first prediction downloads ImageNet model weights and can take longer than later predictions.
+`env.example` records the same defaults. The first prediction downloads the
+image model, so it may take a little longer.
 
 ## API
 
@@ -50,21 +66,38 @@ ML_URL=http://ml-client:5001
 
 JPEG, PNG, and WebP images up to 10 MB are accepted. Webcam access works on `localhost`.
 
-## Tests and checks
+## Run the tests
+
+Use Python 3.10. From the project folder, create and activate a virtual
+environment once:
+
+```bash
+python3.10 -m venv .venv
+source .venv/bin/activate
+```
+
+Then run the web-app tests:
 
 ```bash
 cd web-app
 python -m pip install -r requirements.txt -r requirements-dev.txt
-python -m black --check .
-python -m pylint app.py database.py
-python -m pytest --cov=app --cov=database --cov-report=term-missing --cov-fail-under=80
+PYTHONPATH=. python -m pytest tests
 ```
 
-For the ML client, run the same commands from `machine-learning-client` with `classifier.py` added to Pylint and `--cov=classifier` added to pytest. ML API tests mock inference. Submit a real image through Compose to verify MobileNet inference.
+Then run the ML-client tests:
 
-## Troubleshooting
+```bash
+cd ../machine-learning-client
+python -m pip install -r requirements.txt -r requirements-dev.txt
+PYTHONPATH=. python -m pytest tests
+```
 
-- Use `docker compose ps` and `docker compose logs` if a service is unavailable.
-- Wait for the first model download, then retry if the first classification is slow.
-- Allow camera permission in the browser, or upload an image instead.
-- Free port 5000 or change its mapping in `docker-compose.yml` if it is already in use.
+The tests use a pretend model, so you do not need to download model weights to
+run them.
+
+## If something does not work
+
+- If the app does not open, run `docker compose ps` to see whether the services started.
+- If the first image takes a while, wait a minute and try again. The model may still be downloading.
+- If the camera does not work, allow camera permission in the browser or upload an image instead.
+- If port 5000 is busy, close the other app using it and start SnapSense again.
