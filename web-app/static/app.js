@@ -5,6 +5,7 @@ const imageInput = document.querySelector("#image-input");
 const startCameraButton = document.querySelector("#start-camera");
 const captureButton = document.querySelector("#capture-photo");
 const classifyButton = document.querySelector("#classify");
+const clearImageButton = document.querySelector("#clear-image");
 const message = document.querySelector("#message");
 const historyContainer = document.querySelector("#history");
 const statsContainer = document.querySelector("#stats");
@@ -51,94 +52,120 @@ function stopCamera() {
 }
 
 function displayFile(file, source) {
-    if (!allowedTypes.includes(file.type)) {
-      showMessage("Please choose a JPG, PNG, or WebP image.", true);
+  if (!allowedTypes.includes(file.type)) {
+    showMessage("Please choose a JPG, PNG, or WebP image.", true);
       return;
-    }
-  
-    if (file.size > maxFileSize) {
-      showMessage("Please choose an image no larger than 10 MB.", true);
-      return;
-    }
-  
-    // invalidate any camera request that is still waiting for permission
-    cameraRequestVersion += 1;
-    stopCamera();
-  
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-    }
-  
-    selectionVersion += 1;
-    selectedFile = file;
-    selectedSource = source;
-    previewUrl = URL.createObjectURL(file);
-    preview.src = previewUrl;
-    preview.hidden = false;
-    placeholder.hidden = true;
-  
-    // do not allow a second request while the first one is still running
-    classifyButton.disabled = isClassifying;
-    showMessage(
-      isClassifying
-        ? "Image selected. Waiting for the current classification to finish."
-        : "Image ready to classify."
-    );
   }
-
-  startCameraButton.addEventListener("click", async () => {
-    if (cameraStarting) return;
   
-    if (!navigator.mediaDevices?.getUserMedia) {
+  if (file.size > maxFileSize) {
+    showMessage("Please choose an image no larger than 10 MB.", true);
+    return;
+  }
+  
+  // invalidate any camera request that is still waiting for permission
+  cameraRequestVersion += 1;
+  stopCamera();
+  
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+  }
+  
+  selectionVersion += 1;
+  selectedFile = file;
+  clearImageButton.disabled = false;
+  selectedSource = source;
+  previewUrl = URL.createObjectURL(file);
+  preview.src = previewUrl;
+  preview.hidden = false;
+  placeholder.hidden = true;
+  
+  // do not allow a second request while the first one is still running
+  classifyButton.disabled = isClassifying;
+  showMessage(
+    isClassifying
+      ? "Image selected. Waiting for the current classification to finish."
+      : "Image ready to classify."
+  );
+}
+
+startCameraButton.addEventListener("click", async () => {
+  if (cameraStarting) return;
+  
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showMessage(
+      "Camera access is unavailable. You can upload an image instead.",
+      true
+    );
+    return;
+  }
+  
+  cameraStarting = true;
+  startCameraButton.disabled = true;
+  
+  const requestVersion = ++cameraRequestVersion;
+  stopCamera();
+  
+  try {
+    const newStream = await navigator.mediaDevices.getUserMedia({
+      video: true,
+    });
+  
+    // an upload or page exit may have happened while permission was pending
+    if (requestVersion !== cameraRequestVersion) {
+      newStream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+  
+    stream = newStream;
+    camera.srcObject = stream;
+    camera.hidden = false;
+    preview.hidden = true;
+    placeholder.hidden = true;
+    captureButton.disabled = false;
+  
+    // The previous image is no longer the active selection.
+    selectionVersion += 1;
+    selectedFile = null;
+    clearImageButton.disabled = true;
+    classifyButton.disabled = true;
+  
+    showMessage("Camera ready. Take a photo when you’re ready.");
+  } catch (error) {
+    if (requestVersion === cameraRequestVersion) {
       showMessage(
-        "Camera access is unavailable. You can upload an image instead.",
+        "Could not access your camera. You can upload an image instead.",
         true
       );
-      return;
     }
+  } finally {
+    cameraStarting = false;
+    startCameraButton.disabled = false;
+  }
+});
+
+clearImageButton.addEventListener("click", () => {
+  cameraRequestVersion += 1;
+  selectionVersion += 1;
   
-    cameraStarting = true;
-    startCameraButton.disabled = true;
+  stopCamera();
   
-    const requestVersion = ++cameraRequestVersion;
-    stopCamera();
+  selectedFile = null;
+  selectedSource = "upload";
+  imageInput.value = "";
   
-    try {
-      const newStream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-      });
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
   
-      // an upload or page exit may have happened while permission was pending
-      if (requestVersion !== cameraRequestVersion) {
-        newStream.getTracks().forEach((track) => track.stop());
-        return;
-      }
+  preview.removeAttribute("src");
+  preview.hidden = true;
+  placeholder.hidden = false;
+  clearImageButton.disabled = true;
+  classifyButton.disabled = true;
   
-      stream = newStream;
-      camera.srcObject = stream;
-      camera.hidden = false;
-      preview.hidden = true;
-      placeholder.hidden = true;
-      captureButton.disabled = false;
-  
-      // The previous image is no longer the active selection.
-      selectionVersion += 1;
-      selectedFile = null;
-      classifyButton.disabled = true;
-  
-      showMessage("Camera ready. Take a photo when you’re ready.");
-    } catch (error) {
-      if (requestVersion === cameraRequestVersion) {
-        showMessage(
-          "Could not access your camera. You can upload an image instead.",
-          true
-        );
-      }
-    } finally {
-      cameraStarting = false;
-      startCameraButton.disabled = false;
-    }
-  });
+  showMessage("Image cleared.");
+});
 
 captureButton.addEventListener("click", () => {
   if (!camera.videoWidth || !camera.videoHeight) {
@@ -209,51 +236,51 @@ function displayResult(result) {
 }
 
 classifyButton.addEventListener("click", async () => {
-    if (!selectedFile || isClassifying) return;
+  if (!selectedFile || isClassifying) return;
   
-    const fileToClassify = selectedFile;
-    const sourceToClassify = selectedSource;
-    const requestSelectionVersion = selectionVersion;
+  const fileToClassify = selectedFile;
+  const sourceToClassify = selectedSource;
+  const requestSelectionVersion = selectionVersion;
   
-    isClassifying = true;
-    classifyButton.disabled = true;
-    classifyButton.textContent = "Classifying…";
-    showMessage("Analyzing your image. This may take a moment.");
+  isClassifying = true;
+  classifyButton.disabled = true;
+  classifyButton.textContent = "Classifying…";
+  showMessage("Analyzing your image. This may take a moment.");
   
-    try {
-      const formData = new FormData();
-      formData.append("image", fileToClassify);
-      formData.append("source", sourceToClassify);
+  try {
+    const formData = new FormData();
+    formData.append("image", fileToClassify);
+    formData.append("source", sourceToClassify);
   
-      const response = await fetch("/api/classify", {
-        method: "POST",
-        body: formData,
-      });
+    const response = await fetch("/api/classify", {
+      method: "POST",
+      body: formData,
+    });
   
-      const result = await readResponse(response);
+    const result = await readResponse(response);
   
-      // only show this prediction if the same image is still selected
-      if (requestSelectionVersion === selectionVersion) {
-        displayResult(result);
-        showMessage("Classification complete.");
-      }
-  
-      // a successful classification is saved even if the selection changed
-      await refreshDashboard();
-    } catch (error) {
-      if (requestSelectionVersion === selectionVersion) {
-        showMessage(error.message || "Could not classify the image.", true);
-      }
-    } finally {
-      isClassifying = false;
-      classifyButton.disabled = !selectedFile;
-      classifyButton.textContent = "Classify image ↗";
-  
-      if (requestSelectionVersion !== selectionVersion && selectedFile) {
-        showMessage("Image ready to classify.");
-      }
+    // only show this prediction if the same image is still selected
+    if (requestSelectionVersion === selectionVersion) {
+      displayResult(result);
+      showMessage("Classification complete.");
     }
-  });
+  
+    // a successful classification is saved even if the selection changed
+    await refreshDashboard();
+  } catch (error) {
+    if (requestSelectionVersion === selectionVersion) {
+      showMessage(error.message || "Could not classify the image.", true);
+    }
+  } finally {
+    isClassifying = false;
+    classifyButton.disabled = !selectedFile;
+    classifyButton.textContent = "Classify image ↗";
+  
+    if (requestSelectionVersion !== selectionVersion && selectedFile) {
+      showMessage("Image ready to classify.");
+    }
+  }
+});
 
 function formatDate(value) {
   const date = new Date(value);
@@ -261,106 +288,104 @@ function formatDate(value) {
 }
 
 function renderHistory(rows) {
-    if (!Array.isArray(rows)) {
-      throw new Error("Unexpected history response.");
-    }
-  
-    historyRows = rows;
-    updateHistoryDisplay();
+  if (!Array.isArray(rows)) {
+    throw new Error("Unexpected history response.");
   }
   
-  function updateHistoryDisplay() {
-    historyContainer.replaceChildren();
-    historyPagination.hidden = true;
+  historyRows = rows;
+  updateHistoryDisplay();
+}
+  
+function updateHistoryDisplay() {
+  historyContainer.replaceChildren();
+  historyPagination.hidden = true;
 
-    if (historyRows.length === 0) {
-      historyContainer.textContent =
-        "No detections yet. Try classifying an image.";
-      return;
-    }
+  if (historyRows.length === 0) {
+    historyContainer.textContent = "No detections yet. Try classifying an image.";
+    return;
+  }
   
-    const query = historySearch.value.trim().toLowerCase();
-    const filteredRows = historyRows.filter((item) =>
-      String(item.label || "Unknown").toLowerCase().includes(query)
-    );
+  const query = historySearch.value.trim().toLowerCase();
+  const filteredRows = historyRows.filter((item) =>
+    String(item.label || "Unknown").toLowerCase().includes(query)
+  );
   
-    const timestamp = (item) => {
-      const value = Date.parse(item.timestamp || item.predicted_at);
-      return Number.isNaN(value) ? 0 : value;
-    };
+  const timestamp = (item) => {
+    const value = Date.parse(item.timestamp || item.predicted_at);
+    return Number.isNaN(value) ? 0 : value;
+  };
     
-    if (historySort.value === "oldest") {
-      filteredRows.sort((a, b) => timestamp(a) - timestamp(b));
-    } else if (historySort.value === "confidence") {
-      filteredRows.sort(
-        (a, b) => (Number(b.confidence) || 0) - (Number(a.confidence) || 0)
-      );
-    } else {
-      filteredRows.sort((a, b) => timestamp(b) - timestamp(a));
-    }
+  if (historySort.value === "oldest") {
+    filteredRows.sort((a, b) => timestamp(a) - timestamp(b));
+  } else if (historySort.value === "confidence") {
+    filteredRows.sort(
+      (a, b) => (Number(b.confidence) || 0) - (Number(a.confidence) || 0)
+    );
+  } else {
+    filteredRows.sort((a, b) => timestamp(b) - timestamp(a));
+  }
 
-    if (filteredRows.length === 0) {
-      historyContainer.textContent = "No detections match your search.";
-      return;
-    }
-  
-    const pageCount = Math.ceil(filteredRows.length / historyPageSize);
-    historyPage = Math.min(historyPage, pageCount);
-
-    const start = (historyPage - 1) * historyPageSize;
-    const pageRows = filteredRows.slice(start, start + historyPageSize);
-
-    historyPagination.hidden = false;
-    historyPrevious.disabled = historyPage === 1;
-    historyNext.disabled = historyPage === pageCount;
-    historyPageInfo.textContent =
-      `Page ${historyPage} of ${pageCount} · ${filteredRows.length} detections`;
-
-    pageRows.forEach((item) => {
-      const row = document.createElement("div");
-      row.className = "list-row";
-  
-      const details = document.createElement("div");
-      const label = document.createElement("strong");
-      const date = document.createElement("small");
-      const confidence = document.createElement("span");
-  
-      label.textContent = item.label || "Unknown";
-      date.textContent = formatDate(item.timestamp || item.predicted_at);
-      confidence.className = "list-confidence";
-  
-      const value = Number(item.confidence);
-      confidence.textContent = Number.isFinite(value)
-        ? `${Math.round(value * 100)}%`
-        : "—";
-  
-      details.append(label, date);
-      row.append(details, confidence);
-      historyContainer.append(row);
-    });
+  if (filteredRows.length === 0) {
+    historyContainer.textContent = "No detections match your search.";
+    return;
   }
   
-  historySearch.addEventListener("input", () => {
-    historyPage = 1;
-    updateHistoryDisplay();
-  });
+  const pageCount = Math.ceil(filteredRows.length / historyPageSize);
+  historyPage = Math.min(historyPage, pageCount);
+
+  const start = (historyPage - 1) * historyPageSize;
+  const pageRows = filteredRows.slice(start, start + historyPageSize);
+
+  historyPagination.hidden = false;
+  historyPrevious.disabled = historyPage === 1;
+  historyNext.disabled = historyPage === pageCount;
+  historyPageInfo.textContent = `Page ${historyPage} of ${pageCount} · ${filteredRows.length} detections`;
+
+  pageRows.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "list-row";
   
-  historySort.addEventListener("change", () => {
-    historyPage = 1;
-    updateHistoryDisplay();
-  });
+    const details = document.createElement("div");
+    const label = document.createElement("strong");
+    const date = document.createElement("small");
+    const confidence = document.createElement("span");
   
-  historyPrevious.addEventListener("click", () => {
-    if (historyPage > 1) {
-      historyPage -= 1;
-      updateHistoryDisplay();
-    }
-  });
+    label.textContent = item.label || "Unknown";
+    date.textContent = formatDate(item.timestamp || item.predicted_at);
+    confidence.className = "list-confidence";
   
-  historyNext.addEventListener("click", () => {
-    historyPage += 1;
-    updateHistoryDisplay();
+    const value = Number(item.confidence);
+    confidence.textContent = Number.isFinite(value)
+      ? `${Math.round(value * 100)}%`
+      : "—";
+  
+    details.append(label, date);
+    row.append(details, confidence);
+    historyContainer.append(row);
   });
+}
+  
+historySearch.addEventListener("input", () => {
+  historyPage = 1;
+  updateHistoryDisplay();
+});
+  
+historySort.addEventListener("change", () => {
+  historyPage = 1;
+  updateHistoryDisplay();
+});
+  
+historyPrevious.addEventListener("click", () => {
+  if (historyPage > 1) {
+    historyPage -= 1;
+    updateHistoryDisplay();
+  }
+});
+  
+historyNext.addEventListener("click", () => {
+  historyPage += 1;
+  updateHistoryDisplay();
+});
 
 function renderStats(rows) {
   statsContainer.replaceChildren();
@@ -432,52 +457,52 @@ function renderStats(rows) {
 }
 
 async function loadSection(url, container, render, requestVersion) {
-    try {
-      const response = await fetch(url);
-      const data = await readResponse(response);
+  try {
+    const response = await fetch(url);
+    const data = await readResponse(response);
   
-      // ignore data from an older refresh
-      if (requestVersion !== refreshVersion) return;
+    // ignore data from an older refresh
+    if (requestVersion !== refreshVersion) return;
   
-      render(data);
-    } catch (error) {
-      // an older failure should not replace a newer result either
-      if (requestVersion !== refreshVersion) return;
+    render(data);
+  } catch (error) {
+    // an older failure should not replace a newer result either
+    if (requestVersion !== refreshVersion) return;
       
-      if (container === statsContainer) {
-        statsOverview.replaceChildren();
-        statsOverview.hidden = true;
-      }
-
-      if (container === historyContainer) {
-        historyRows = [];
-        historyPagination.hidden = true;
-      }
-      
-      container.textContent = `Unable to load data: ${error.message}`;
+    if (container === statsContainer) {
+      statsOverview.replaceChildren();
+      statsOverview.hidden = true;
     }
+
+    if (container === historyContainer) {
+      historyRows = [];
+      historyPagination.hidden = true;
+    }
+
+    container.textContent = `Unable to load data: ${error.message}`;
   }
+}
   
-  async function refreshDashboard() {
-    const requestVersion = ++refreshVersion;
+async function refreshDashboard() {
+  const requestVersion = ++refreshVersion;
   
-    await Promise.all([
-      loadSection("/api/history", historyContainer, renderHistory, requestVersion),
-      loadSection("/api/stats", statsContainer, renderStats, requestVersion),
-    ]);
-  }
+  await Promise.all([
+    loadSection("/api/history", historyContainer, renderHistory, requestVersion),
+    loadSection("/api/stats", statsContainer, renderStats, requestVersion),
+  ]);
+}
 
 document.querySelector("#refresh").addEventListener("click", refreshDashboard);
 window.addEventListener("pagehide", () => {
-    cameraRequestVersion += 1;
-    selectionVersion += 1;
-    refreshVersion += 1;
-    stopCamera();
+  cameraRequestVersion += 1;
+  selectionVersion += 1;
+  refreshVersion += 1;
+  stopCamera();
   
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-      previewUrl = null;
-    }
-  });
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+});
 
 refreshDashboard();
