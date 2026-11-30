@@ -52,9 +52,7 @@ def get_stats():
         {
             "label": item["_id"],
             "count": item["count"],
-            "average_confidence": round(
-                item["average_confidence"], 4
-            ),
+            "average_confidence": round(item["average_confidence"], 4),
         }
         for item in results
     ]
