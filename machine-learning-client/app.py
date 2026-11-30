@@ -8,7 +8,7 @@ from PIL import UnidentifiedImageError
 from pymongo.errors import PyMongoError
 
 from classifier import classify_image
-from database import save_detection
+from database import save_prediction
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
@@ -36,19 +36,19 @@ def predict():
     except (UnidentifiedImageError, OSError, ValueError):
         return jsonify({"error": "Invalid image"}), 400
 
-    detection = {
+    prediction = {
         "capture_id": request.form.get("capture_id") or str(uuid4()),
         "label": result["label"],
         "confidence": result["confidence"],
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "predicted_at": datetime.now(timezone.utc).isoformat(),
     }
 
     try:
-        save_detection(detection)
+        save_prediction(prediction)
     except PyMongoError:
         return jsonify({"error": "Database unavailable"}), 503
 
-    return jsonify(detection), 200
+    return jsonify(prediction), 200
 
 
 if __name__ == "__main__":

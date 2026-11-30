@@ -2,10 +2,12 @@
 
 import os
 from datetime import datetime, timezone
+from io import BytesIO
 from uuid import uuid4
 
 import requests
 from flask import Flask, jsonify, render_template, request
+from PIL import Image, UnidentifiedImageError
 from pymongo.errors import PyMongoError
 
 from database import get_history, get_stats, save_capture
@@ -14,7 +16,7 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 
 ML_SERVICE_URL = os.getenv(
-    "ML_SERVICE_URL",
+    "ML_URL",
     "http://ml-client:5001",
 )
 
@@ -55,6 +57,15 @@ def classify():
     if not image_data:
         return jsonify({"error": "Empty image"}), 400
 
+    if len(image_data) > app.config["MAX_CONTENT_LENGTH"]:
+        return jsonify({"error": "Image exceeds upload limit"}), 413
+
+    try:
+        with Image.open(BytesIO(image_data)) as uploaded_image:
+            uploaded_image.verify()
+    except (UnidentifiedImageError, OSError):
+        return jsonify({"error": "Invalid image"}), 400
+
     capture = {
         "capture_id": capture_id,
         "filename": image.filename,
@@ -82,7 +93,10 @@ def classify():
             timeout=60,
         )
 
-        return jsonify(response.json()), response.status_code
+        payload = response.json()
+        if not response.ok:
+            return jsonify(payload), response.status_code
+        return jsonify(payload), 200
 
     except (requests.RequestException, ValueError):
         return jsonify({"error": "ML service unavailable"}), 503

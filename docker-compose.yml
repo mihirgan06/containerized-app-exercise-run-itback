@@ -39,15 +39,20 @@ services:
     build:
       context: ./web-app
     ports:
-      - "127.0.0.1:8080:5000"
+      - "5000:5000"
     environment:
       MONGO_URI: mongodb://mongodb:27017
-      ML_SERVICE_URL: http://ml-client:5001
+      ML_URL: http://ml-client:5001
     depends_on:
       mongodb:
         condition: service_healthy
       ml-client:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   mongo-data:

@@ -7,16 +7,16 @@ from pymongo import MongoClient
 
 
 @lru_cache(maxsize=1)
-def get_collection():
-    """Return the shared detections collection."""
+def get_database():
+    """Return the SnapSense database."""
     uri = os.getenv("MONGO_URI", "mongodb://mongodb:27017")
     client = MongoClient(uri, serverSelectionTimeoutMS=5000)
-    return client["snapsense"]["detections"]
+    return client["snapsense"]
 
 
 def save_capture(capture):
     """Store metadata about a received image."""
-    get_collection().update_one(
+    get_database()["captures"].update_one(
         {"capture_id": capture["capture_id"]},
         {"$set": capture},
         upsert=True,
@@ -26,9 +26,9 @@ def save_capture(capture):
 def get_history():
     """Return the 100 most recent completed classifications."""
     return list(
-        get_collection()
-        .find({"label": {"$exists": True}}, {"_id": 0})
-        .sort("timestamp", -1)
+        get_database()["predictions"]
+        .find({}, {"_id": 0})
+        .sort("predicted_at", -1)
         .limit(100)
     )
 
@@ -36,7 +36,6 @@ def get_history():
 def get_stats():
     """Aggregate classification frequencies."""
     pipeline = [
-        {"$match": {"label": {"$exists": True}}},
         {
             "$group": {
                 "_id": "$label",
@@ -47,7 +46,7 @@ def get_stats():
         {"$sort": {"count": -1}},
     ]
 
-    results = list(get_collection().aggregate(pipeline))
+    results = list(get_database()["predictions"].aggregate(pipeline))
 
     return [
         {
