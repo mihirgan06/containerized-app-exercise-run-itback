@@ -10,7 +10,13 @@ const historyContainer = document.querySelector("#history");
 const statsContainer = document.querySelector("#stats");
 const historySearch = document.querySelector("#history-search");
 const historySort = document.querySelector("#history-sort");
+const historyPagination = document.querySelector("#history-pagination");
+const historyPrevious = document.querySelector("#history-previous");
+const historyNext = document.querySelector("#history-next");
+const historyPageInfo = document.querySelector("#history-page-info");
 
+const historyPageSize = 10;
+let historyPage = 1;
 let historyRows = [];
 
 // leave room for multipart form data under Flask's 10 MiB request limit
@@ -264,7 +270,8 @@ function renderHistory(rows) {
   
   function updateHistoryDisplay() {
     historyContainer.replaceChildren();
-  
+    historyPagination.hidden = true;
+
     if (historyRows.length === 0) {
       historyContainer.textContent =
         "No detections yet. Try classifying an image.";
@@ -296,7 +303,19 @@ function renderHistory(rows) {
       return;
     }
   
-    filteredRows.forEach((item) => {
+    const pageCount = Math.ceil(filteredRows.length / historyPageSize);
+    historyPage = Math.min(historyPage, pageCount);
+
+    const start = (historyPage - 1) * historyPageSize;
+    const pageRows = filteredRows.slice(start, start + historyPageSize);
+
+    historyPagination.hidden = false;
+    historyPrevious.disabled = historyPage === 1;
+    historyNext.disabled = historyPage === pageCount;
+    historyPageInfo.textContent =
+      `Page ${historyPage} of ${pageCount} · ${filteredRows.length} detections`;
+
+    pageRows.forEach((item) => {
       const row = document.createElement("div");
       row.className = "list-row";
   
@@ -320,8 +339,27 @@ function renderHistory(rows) {
     });
   }
   
-  historySearch.addEventListener("input", updateHistoryDisplay);
-  historySort.addEventListener("change", updateHistoryDisplay);
+  historySearch.addEventListener("input", () => {
+    historyPage = 1;
+    updateHistoryDisplay();
+  });
+  
+  historySort.addEventListener("change", () => {
+    historyPage = 1;
+    updateHistoryDisplay();
+  });
+  
+  historyPrevious.addEventListener("click", () => {
+    if (historyPage > 1) {
+      historyPage -= 1;
+      updateHistoryDisplay();
+    }
+  });
+  
+  historyNext.addEventListener("click", () => {
+    historyPage += 1;
+    updateHistoryDisplay();
+  });
 
 function renderStats(rows) {
   statsContainer.replaceChildren();
