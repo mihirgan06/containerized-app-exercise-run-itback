@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, master, pipfile-experiment]
   pull_request:
-    types: [opened, closed]
+    types: [opened, reopened, closed]
     branches: [main, master, pipfile-experiment]
 jobs:
   log:
