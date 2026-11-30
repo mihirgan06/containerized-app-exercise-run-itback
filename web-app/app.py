@@ -15,10 +15,7 @@ from database import get_history, get_stats, save_capture
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 
-ML_SERVICE_URL = os.getenv(
-    "ML_URL",
-    "http://ml-client:5001",
-)
+ML_SERVICE_URL = os.getenv("ML_URL", "http://ml-client:5001")
 
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
@@ -82,13 +79,7 @@ def classify():
     try:
         response = requests.post(
             f"{ML_SERVICE_URL}/predict",
-            files={
-                "image": (
-                    image.filename,
-                    image_data,
-                    image.mimetype,
-                )
-            },
+            files={"image": (image.filename, image_data, image.mimetype)},
             data={"capture_id": capture_id},
             timeout=60,
         )

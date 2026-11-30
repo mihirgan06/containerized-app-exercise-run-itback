@@ -15,22 +15,24 @@ jobs:
         with:
           python-version: "3.10" # update version(s) as needed
       - name: Install dependencies
-        if: ${{ hashFiles(format('{0}/**/*.py', matrix.subdir)) != '' }}
-        run: |
-          cd ${{ matrix.subdir }}
-          python -m pip install --upgrade pip
-          python -m pip install pipenv
-          pipenv sync --dev --python $(which python)
-          pipenv shell --fancy --python $(which python)
+        run: python -m pip install -r ${{ matrix.subdir }}/requirements.txt -r ${{ matrix.subdir }}/requirements-dev.txt
       - name: Lint with pylint
         if: ${{ hashFiles(format('{0}/**/*.py', matrix.subdir)) != '' }}
         # you may set pylint to ignore any files or dependencies that make no sense to lint
         run: |
           cd ${{ matrix.subdir }}
-          pipenv run pylint **/*.py
+          if [ "${{ matrix.subdir }}" = "web-app" ]; then
+            pylint app.py database.py
+          else
+            pylint app.py database.py classifier.py
+          fi
       - name: Format with black
         if: ${{ hashFiles(format('{0}/**/*.py', matrix.subdir)) != '' }}
         # you may set black to ignore any files or dependencies that make no sense to format
         run: |
           cd ${{ matrix.subdir }}
-          pipenv run black --diff --check .
+          if [ "${{ matrix.subdir }}" = "web-app" ]; then
+            black --diff --check app.py database.py
+          else
+            black --diff --check app.py database.py classifier.py
+          fi

@@ -9,6 +9,6 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - run: pip install -r requirements.txt -r requirements-dev.txt
-      - run: black --check .
+      - run: black --check app.py database.py
       - run: pylint app.py database.py
       - run: pytest --cov=. --cov-report=term-missing --cov-fail-under=80

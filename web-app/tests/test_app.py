@@ -27,16 +27,27 @@ def test_health(client):
 def test_classify_success(client):
     response = Mock(ok=True, status_code=200)
     response.json.return_value = {"label": "tabby", "confidence": 0.9}
-    with patch.object(app, "save_capture"), patch.object(app.requests, "post", return_value=response):
-        result = client.post("/api/classify", data={"image": (image_bytes(), "cat.png"), "source": "upload"})
+    with patch.object(app, "save_capture"), patch.object(
+        app.requests, "post", return_value=response
+    ):
+        result = client.post(
+            "/api/classify",
+            data={"image": (image_bytes(), "cat.png"), "source": "upload"},
+        )
     assert result.status_code == 200
     assert result.get_json()["label"] == "tabby"
 
 
 def test_classify_rejects_missing_invalid_and_unsupported(client):
     assert client.post("/api/classify").status_code == 400
-    assert client.post("/api/classify", data={"image": (BytesIO(b"bad"), "bad.jpg")}).status_code == 400
-    assert client.post("/api/classify", data={"image": (image_bytes(), "cat.gif")}).status_code == 400
+    assert (
+        client.post("/api/classify", data={"image": (BytesIO(b"bad"), "bad.jpg")}).status_code
+        == 400
+    )
+    assert (
+        client.post("/api/classify", data={"image": (image_bytes(), "cat.gif")}).status_code
+        == 400
+    )
 
 
 def test_classify_rejects_oversized(client):
@@ -48,9 +59,17 @@ def test_classify_rejects_oversized(client):
 
 def test_ml_and_database_errors(client):
     with patch.object(app, "save_capture", side_effect=app.PyMongoError):
-        assert client.post("/api/classify", data={"image": (image_bytes(), "cat.png")}).status_code == 503
-    with patch.object(app, "save_capture"), patch.object(app.requests, "post", side_effect=app.requests.RequestException):
-        assert client.post("/api/classify", data={"image": (image_bytes(), "cat.png")}).status_code == 503
+        assert (
+            client.post("/api/classify", data={"image": (image_bytes(), "cat.png")}).status_code
+            == 503
+        )
+    with patch.object(app, "save_capture"), patch.object(
+        app.requests, "post", side_effect=app.requests.RequestException
+    ):
+        assert (
+            client.post("/api/classify", data={"image": (image_bytes(), "cat.png")}).status_code
+            == 503
+        )
 
 
 def test_history_and_stats(client):
