@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SnapSense</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <main class="dashboard">
+    <header><div><p class="eyebrow">IMAGE INTELLIGENCE</p><h1>SnapSense</h1></div><p>Capture a moment. See what MobileNet recognizes.</p></header>
+    <section class="grid">
+      <article class="card capture-card"><h2>New detection</h2>
+        <div class="preview"><video id="camera" autoplay playsinline></video><img id="imagePreview" alt="Selected image preview" hidden><p id="previewHint">Start your camera or upload an image.</p></div>
+        <p id="cameraMessage" class="message" aria-live="polite"></p>
+        <div class="actions"><button id="startCamera" class="secondary">Start camera</button><button id="capture" disabled>Capture</button><label class="upload">Upload image<input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden></label><button id="retake" class="secondary" hidden>Retake</button></div>
+        <button id="classify" class="primary" disabled>Classify image</button>
+      </article>
+      <article class="card result-card"><h2>Latest result</h2><div id="result" class="empty">No image classified yet.</div></article>
+    </section>
+    <section class="grid lower"><article class="card"><h2>Detection history</h2><div id="history" class="empty">Loading history…</div></article><article class="card"><h2>Frequency statistics</h2><div id="stats" class="empty">Loading statistics…</div></article></section>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

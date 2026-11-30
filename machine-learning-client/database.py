@@ -7,19 +7,19 @@ from pymongo import MongoClient
 
 
 @lru_cache(maxsize=1)
-def get_collection():
-    """Return the MongoDB detections collection."""
+def get_database():
+    """Return the SnapSense database."""
     uri = os.getenv("MONGO_URI", "mongodb://mongodb:27017")
     client = MongoClient(uri, serverSelectionTimeoutMS=5000)
-    return client["snapsense"]["detections"]
+    return client["snapsense"]
 
 
-def save_detection(detection):
+def save_prediction(prediction):
     """Store a classification result in MongoDB."""
-    collection = get_collection()
+    collection = get_database()["predictions"]
 
     collection.update_one(
-        {"capture_id": detection["capture_id"]},
-        {"$set": detection},
+        {"capture_id": prediction["capture_id"]},
+        {"$set": prediction},
         upsert=True,
     )

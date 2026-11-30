@@ -1,0 +1,59 @@
+services:
+  mongodb:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "db.adminCommand('ping').ok"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ml-client:
+    build:
+      context: ./machine-learning-client
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      TORCH_HOME: /model-cache
+    volumes:
+      - model-cache:/model-cache
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:5001/health')"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web-app:
+    build:
+      context: ./web-app
+    ports:
+      - "5000:5000"
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      ML_URL: http://ml-client:5001
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      ml-client:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mongo-data:
+  model-cache:
