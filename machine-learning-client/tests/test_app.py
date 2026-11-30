@@ -13,6 +13,7 @@ def test_health(client):
 def test_predict_persists_metadata(client):
     result = {"label": "goldfish", "confidence": 0.87}
     with (
+        patch.object(app, "validate_image"),
         patch.object(app, "classify_image", return_value=result),
         patch.object(app, "save_prediction") as save,
     ):
@@ -35,6 +36,7 @@ def test_predict_rejects_missing_or_invalid_image(client):
 def test_prediction_database_failure(client):
     result = {"label": "cat", "confidence": 0.5}
     with (
+        patch.object(app, "validate_image"),
         patch.object(app, "classify_image", return_value=result),
         patch.object(app, "save_prediction", side_effect=app.PyMongoError),
     ):

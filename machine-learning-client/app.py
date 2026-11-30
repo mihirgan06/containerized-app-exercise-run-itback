@@ -9,6 +9,7 @@ from pymongo.errors import PyMongoError
 
 from classifier import classify_image
 from database import save_prediction
+from image_validation import ImageValidationError, validate_image
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
@@ -32,8 +33,9 @@ def predict():
         return jsonify({"error": "Empty filename"}), 400
 
     try:
+        validate_image(image)
         result = classify_image(image.stream)
-    except (UnidentifiedImageError, OSError, ValueError):
+    except (ImageValidationError, UnidentifiedImageError, OSError, ValueError):
         return jsonify({"error": "Invalid image"}), 400
 
     prediction = {
