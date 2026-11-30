@@ -107,6 +107,12 @@
               placeholder="Search by label"
               autocomplete="off"
             >
+            <label for="history-sort">Sort by</label>
+            <select id="history-sort">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="confidence">Highest confidence</option>
+            </select>
         </div>
         <div id="history" class="data-list" aria-live="polite">Loading history…</div>
       </section>

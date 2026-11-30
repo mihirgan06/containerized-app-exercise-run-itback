@@ -9,6 +9,7 @@ const message = document.querySelector("#message");
 const historyContainer = document.querySelector("#history");
 const statsContainer = document.querySelector("#stats");
 const historySearch = document.querySelector("#history-search");
+const historySort = document.querySelector("#history-sort");
 
 let historyRows = [];
 
@@ -275,6 +276,21 @@ function renderHistory(rows) {
       String(item.label || "Unknown").toLowerCase().includes(query)
     );
   
+    const timestamp = (item) => {
+      const value = Date.parse(item.timestamp || item.predicted_at);
+      return Number.isNaN(value) ? 0 : value;
+    };
+    
+    if (historySort.value === "oldest") {
+      filteredRows.sort((a, b) => timestamp(a) - timestamp(b));
+    } else if (historySort.value === "confidence") {
+      filteredRows.sort(
+        (a, b) => (Number(b.confidence) || 0) - (Number(a.confidence) || 0)
+      );
+    } else {
+      filteredRows.sort((a, b) => timestamp(b) - timestamp(a));
+    }
+
     if (filteredRows.length === 0) {
       historyContainer.textContent = "No detections match your search.";
       return;
@@ -305,6 +321,7 @@ function renderHistory(rows) {
   }
   
   historySearch.addEventListener("input", updateHistoryDisplay);
+  historySort.addEventListener("change", updateHistoryDisplay);
 
 function renderStats(rows) {
   statsContainer.replaceChildren();
