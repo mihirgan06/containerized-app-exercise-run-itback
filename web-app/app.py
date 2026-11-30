@@ -36,7 +36,7 @@ def health():
 
 
 @app.post("/api/classify")
-def classify():
+def classify():  # pylint: disable=too-many-return-statements
     """Receive an image and forward it to the ML service."""
     if "image" not in request.files:
         return jsonify({"error": "No image provided"}), 400
