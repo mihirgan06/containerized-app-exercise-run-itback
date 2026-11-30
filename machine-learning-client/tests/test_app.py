@@ -28,9 +28,7 @@ def test_predict_persists_metadata(client):
 def test_predict_rejects_missing_or_invalid_image(client):
     assert client.post("/predict").status_code == 400
     with patch.object(app, "classify_image", side_effect=ValueError):
-        response = client.post(
-            "/predict", data={"image": (BytesIO(b"bad"), "bad.jpg")}
-        )
+        response = client.post("/predict", data={"image": (BytesIO(b"bad"), "bad.jpg")})
     assert response.status_code == 400
 
 
