@@ -8,6 +8,9 @@ const classifyButton = document.querySelector("#classify");
 const message = document.querySelector("#message");
 const historyContainer = document.querySelector("#history");
 const statsContainer = document.querySelector("#stats");
+const historySearch = document.querySelector("#history-search");
+
+let historyRows = [];
 
 // leave room for multipart form data under Flask's 10 MiB request limit
 const maxFileSize = 9 * 1024 * 1024;
@@ -250,40 +253,58 @@ function formatDate(value) {
 }
 
 function renderHistory(rows) {
-  historyContainer.replaceChildren();
-
-  if (!Array.isArray(rows)) {
-    throw new Error("Unexpected history response.");
+    if (!Array.isArray(rows)) {
+      throw new Error("Unexpected history response.");
+    }
+  
+    historyRows = rows;
+    updateHistoryDisplay();
   }
-
-  if (rows.length === 0) {
-    historyContainer.textContent = "No detections yet. Try classifying an image.";
-    return;
+  
+  function updateHistoryDisplay() {
+    historyContainer.replaceChildren();
+  
+    if (historyRows.length === 0) {
+      historyContainer.textContent =
+        "No detections yet. Try classifying an image.";
+      return;
+    }
+  
+    const query = historySearch.value.trim().toLowerCase();
+    const filteredRows = historyRows.filter((item) =>
+      String(item.label || "Unknown").toLowerCase().includes(query)
+    );
+  
+    if (filteredRows.length === 0) {
+      historyContainer.textContent = "No detections match your search.";
+      return;
+    }
+  
+    filteredRows.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "list-row";
+  
+      const details = document.createElement("div");
+      const label = document.createElement("strong");
+      const date = document.createElement("small");
+      const confidence = document.createElement("span");
+  
+      label.textContent = item.label || "Unknown";
+      date.textContent = formatDate(item.timestamp || item.predicted_at);
+      confidence.className = "list-confidence";
+  
+      const value = Number(item.confidence);
+      confidence.textContent = Number.isFinite(value)
+        ? `${Math.round(value * 100)}%`
+        : "—";
+  
+      details.append(label, date);
+      row.append(details, confidence);
+      historyContainer.append(row);
+    });
   }
-
-  rows.forEach((item) => {
-    const row = document.createElement("div");
-    row.className = "list-row";
-
-    const details = document.createElement("div");
-    const label = document.createElement("strong");
-    const date = document.createElement("small");
-    const confidence = document.createElement("span");
-
-    label.textContent = item.label || "Unknown";
-    date.textContent = formatDate(item.timestamp || item.predicted_at);
-    confidence.className = "list-confidence";
-
-    const value = Number(item.confidence);
-    confidence.textContent = Number.isFinite(value)
-      ? `${Math.round(value * 100)}%`
-      : "—";
-
-    details.append(label, date);
-    row.append(details, confidence);
-    historyContainer.append(row);
-  });
-}
+  
+  historySearch.addEventListener("input", updateHistoryDisplay);
 
 function renderStats(rows) {
   statsContainer.replaceChildren();

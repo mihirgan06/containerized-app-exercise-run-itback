@@ -380,3 +380,32 @@
       min-height: 220px;
     }
   }
+
+  .history-controls {
+    display: grid;
+    gap: 7px;
+    margin-top: 20px;
+  }
+  
+  .history-controls label {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 650;
+  }
+  
+  .history-controls input,
+  .history-controls select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+  }
+  
+  .history-controls input:focus-visible,
+  .history-controls select:focus-visible {
+    outline: 3px solid #84b89b;
+    outline-offset: 2px;
+  }
