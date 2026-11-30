@@ -81,3 +81,71 @@ def test_history_and_stats_database_errors(client):
         assert client.get("/api/history").status_code == 503
     with patch.object(app, "get_stats", side_effect=app.PyMongoError):
         assert client.get("/api/stats").status_code == 503
+
+
+def test_classify_rejects_empty_filename(client):
+    """Verify that uploads without filenames are rejected."""
+    response = client.post(
+        "/api/classify",
+        data={"image": (image_bytes(), "")},
+    )
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "Empty filename"
+
+
+def test_classify_rejects_empty_image(client):
+    """Verify that empty image files are rejected."""
+    response = client.post(
+        "/api/classify",
+        data={"image": (BytesIO(b""), "empty.png")},
+    )
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "Empty image"
+
+
+def test_classify_propagates_ml_error(client):
+    """Verify that ML service errors reach the web client."""
+    response = Mock(ok=False, status_code=400)
+    response.json.return_value = {"error": "Invalid image"}
+
+    with (
+        patch.object(app, "save_capture"),
+        patch.object(app.requests, "post", return_value=response),
+    ):
+        result = client.post(
+            "/api/classify",
+            data={"image": (image_bytes(), "cat.png")},
+        )
+
+    assert result.status_code == 400
+    assert result.get_json() == {"error": "Invalid image"}
+
+
+def test_classify_forwards_capture_metadata(client):
+    """Verify that capture metadata matches the forwarded image."""
+    image = image_bytes()
+    original_data = image.getvalue()
+    response = Mock(ok=True, status_code=200)
+    response.json.return_value = {"label": "cat", "confidence": 0.95}
+
+    with (
+        patch.object(app, "save_capture") as save,
+        patch.object(app.requests, "post", return_value=response) as post,
+    ):
+        result = client.post(
+            "/api/classify",
+            data={"image": (image, "cat.png"), "source": "webcam"},
+        )
+
+    assert result.status_code == 200
+    save.assert_called_once()
+    post.assert_called_once()
+
+    capture = save.call_args.args[0]
+    forwarded = post.call_args.kwargs
+
+    assert capture["filename"] == "cat.png"
+    assert capture["source"] == "webcam"
+    assert capture["size_bytes"] == len(original_data)
+    assert forwarded["data"]["capture_id"] == capture["capture_id"]
+    assert forwarded["files"]["image"][1] == original_data
