@@ -8,6 +8,7 @@ const classifyButton = document.querySelector("#classify");
 const message = document.querySelector("#message");
 const historyContainer = document.querySelector("#history");
 const statsContainer = document.querySelector("#stats");
+const statsOverview = document.querySelector("#stats-overview");
 const historySearch = document.querySelector("#history-search");
 const historySort = document.querySelector("#history-sort");
 const historyPagination = document.querySelector("#history-pagination");
@@ -363,6 +364,8 @@ function renderHistory(rows) {
 
 function renderStats(rows) {
   statsContainer.replaceChildren();
+  statsOverview.replaceChildren();
+  statsOverview.hidden = true;
 
   if (!Array.isArray(rows)) {
     throw new Error("Unexpected statistics response.");
@@ -373,6 +376,35 @@ function renderStats(rows) {
     return;
   }
 
+  const totalDetections = rows.reduce(
+    (total, item) => total + Math.max(0, Number(item.count) || 0),
+    0
+  );
+
+  const mostDetected = rows.reduce((best, item) =>
+    (Number(item.count) || 0) > (Number(best.count) || 0) ? item : best
+  );
+
+  const summaries = [
+    [totalDetections, "Total detections"],
+    [rows.length, "Distinct labels"],
+    [mostDetected.label || "Unknown", "Most detected"],
+  ];
+
+  summaries.forEach(([value, label]) => {
+    const card = document.createElement("div");
+    const valueElement = document.createElement("strong");
+    const labelElement = document.createElement("span");
+
+    card.className = "stat-summary";
+    valueElement.textContent = value;
+    labelElement.textContent = label;
+
+    card.append(valueElement, labelElement);
+    statsOverview.append(card);
+  });
+
+  statsOverview.hidden = false;
   const maxCount = Math.max(...rows.map((item) => Number(item.count) || 0), 1);
 
   rows.forEach((item) => {
@@ -411,7 +443,17 @@ async function loadSection(url, container, render, requestVersion) {
     } catch (error) {
       // an older failure should not replace a newer result either
       if (requestVersion !== refreshVersion) return;
-  
+      
+      if (container === statsContainer) {
+        statsOverview.replaceChildren();
+        statsOverview.hidden = true;
+      }
+
+      if (container === historyContainer) {
+        historyRows = [];
+        historyPagination.hidden = true;
+      }
+      
       container.textContent = `Unable to load data: ${error.message}`;
     }
   }

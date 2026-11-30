@@ -419,3 +419,40 @@
     color: var(--muted);
     font-size: 0.85rem;
   }
+
+  .stats-overview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 20px;
+  }
+  
+  .stat-summary {
+    min-width: 0;
+    padding: 12px;
+    background: var(--green-light);
+    border-radius: 10px;
+  }
+  
+  .stat-summary strong,
+  .stat-summary span {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  
+  .stat-summary strong {
+    color: var(--green-dark);
+    font-size: 1.1rem;
+  }
+  
+  .stat-summary span {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 0.72rem;
+  }
+  
+  @media (max-width: 420px) {
+    .stats-overview {
+      grid-template-columns: 1fr;
+    }
+  }
