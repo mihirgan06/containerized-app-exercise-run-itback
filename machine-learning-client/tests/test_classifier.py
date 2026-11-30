@@ -16,7 +16,9 @@ def test_load_model_caches_model_and_metadata(monkeypatch):
     weights.transforms.return_value = "preprocess"
 
     monkeypatch.setattr(
-        classifier.MobileNet_V3_Small_Weights, "DEFAULT", weights
+        classifier,
+        "MobileNet_V3_Small_Weights",
+        MagicMock(DEFAULT=weights),
     )
     factory = MagicMock(return_value=model)
     monkeypatch.setattr(classifier, "mobilenet_v3_small", factory)
