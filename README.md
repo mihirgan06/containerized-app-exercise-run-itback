@@ -1,7 +1,7 @@
 # SnapSense
 
-[![Web application](https://github.com/mihirgan06/containerized-app-exercise-run-itback/actions/workflows/web-app.yml/badge.svg)](https://github.com/mihirgan06/containerized-app-exercise-run-itback/actions/workflows/web-app.yml)
-[![ML client](https://github.com/mihirgan06/containerized-app-exercise-run-itback/actions/workflows/ml-client.yml/badge.svg)](https://github.com/mihirgan06/containerized-app-exercise-run-itback/actions/workflows/ml-client.yml)
+[![Web application](https://github.com/mihirgan06/containerized-app-exercise-run-itback/actions/workflows/web-app.yml/badge.svg?branch=main&event=push)](https://github.com/mihirgan06/containerized-app-exercise-run-itback/actions/workflows/web-app.yml?query=branch%3Amain)
+[![ML client](https://github.com/mihirgan06/containerized-app-exercise-run-itback/actions/workflows/ml-client.yml/badge.svg?branch=main&event=push)](https://github.com/mihirgan06/containerized-app-exercise-run-itback/actions/workflows/ml-client.yml?query=branch%3Amain)
 
 SnapSense is a simple webcam and image-upload dashboard. It sends an image to a pretrained MobileNet model, shows the label and confidence, and records completed detections in MongoDB.
 
@@ -54,13 +54,13 @@ JPEG, PNG, and WebP images up to 10 MB are accepted. Webcam access works on `loc
 
 ```bash
 cd web-app
-pip install -r requirements.txt -r requirements-dev.txt
-pytest --cov=. --cov-report=term-missing --cov-fail-under=80
-black --check .
-pylint app.py database.py
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m black --check .
+python -m pylint app.py database.py
+python -m pytest --cov=app --cov=database --cov-report=term-missing --cov-fail-under=80
 ```
 
-Run the equivalent commands from `machine-learning-client` for that service. ML API tests mock inference; submit a real image through Compose to verify real MobileNet inference.
+For the ML client, run the same commands from `machine-learning-client` with `classifier.py` added to Pylint and `--cov=classifier` added to pytest. ML API tests mock inference. Submit a real image through Compose to verify MobileNet inference.
 
 ## Troubleshooting
 
