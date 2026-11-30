@@ -36,6 +36,14 @@ ML_URL=http://ml-client:5001
 
 `env.example` records the same safe defaults. The first prediction downloads ImageNet model weights and can take longer than later predictions.
 
+## Fresh-clone check
+
+Verified on November 30, 2026 with a new local clone of the repository. The
+source cloned successfully and had no uncommitted tracked files. Starting the
+application could not be tested on that machine because the Docker command was
+not installed. Install and start Docker Desktop, then run `docker compose up --build`
+from the cloned repository to complete the check.
+
 ## API
 
 | Endpoint | Description |
