@@ -8,6 +8,11 @@ SnapSense is a simple webcam and image-upload dashboard. It sends an image to a 
 ## Team
 
 - [Mihir Ganesan](https://github.com/mihirgan06)
+- [Linh Tran](https://github.com/katiettran)
+- [Brian Dai](https://github.com/BrianDai22)
+- [Yash Pandya](https://github.com/yash-pandya9798)
+- [Theo Goldstine](https://github.com/theoegoldstine)
+
 
 ## Architecture
 
