@@ -9,13 +9,19 @@ const message = document.querySelector("#message");
 const historyContainer = document.querySelector("#history");
 const statsContainer = document.querySelector("#stats");
 
-const maxFileSize = 10 * 1024 * 1024;
+// leave room for multipart form data under Flask's 10 MiB request limit
+const maxFileSize = 9 * 1024 * 1024;
 const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
 let stream = null;
 let selectedFile = null;
 let selectedSource = "upload";
 let previewUrl = null;
+let isClassifying = false;
+let selectionVersion = 0;
+let cameraRequestVersion = 0;
+let cameraStarting = false;
+let refreshVersion = 0;
 
 function showMessage(text, isError = false) {
   message.textContent = text;
@@ -34,52 +40,94 @@ function stopCamera() {
 }
 
 function displayFile(file, source) {
-  if (!allowedTypes.includes(file.type)) {
-    showMessage("Please choose a JPG, PNG, or WebP image.", true);
-    return;
-  }
-
-  if (file.size > maxFileSize) {
-    showMessage("Please choose an image smaller than 10 MB.", true);
-    return;
-  }
-
-  stopCamera();
-
-  if (previewUrl) {
-    URL.revokeObjectURL(previewUrl);
-  }
-
-  selectedFile = file;
-  selectedSource = source;
-  previewUrl = URL.createObjectURL(file);
-  preview.src = previewUrl;
-  preview.hidden = false;
-  placeholder.hidden = true;
-  classifyButton.disabled = false;
-  showMessage("Image ready to classify.");
-}
-
-startCameraButton.addEventListener("click", async () => {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    showMessage("Camera access is unavailable. You can upload an image instead.", true);
-    return;
-  }
-
-  stopCamera();
-
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: true });
-    camera.srcObject = stream;
-    camera.hidden = false;
-    preview.hidden = true;
+    if (!allowedTypes.includes(file.type)) {
+      showMessage("Please choose a JPG, PNG, or WebP image.", true);
+      return;
+    }
+  
+    if (file.size > maxFileSize) {
+      showMessage("Please choose an image no larger than 10 MB.", true);
+      return;
+    }
+  
+    // invalidate any camera request that is still waiting for permission
+    cameraRequestVersion += 1;
+    stopCamera();
+  
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+  
+    selectionVersion += 1;
+    selectedFile = file;
+    selectedSource = source;
+    previewUrl = URL.createObjectURL(file);
+    preview.src = previewUrl;
+    preview.hidden = false;
     placeholder.hidden = true;
-    captureButton.disabled = false;
-    showMessage("Camera ready. Take a photo when you’re ready.");
-  } catch (error) {
-    showMessage("Could not access your camera. You can upload an image instead.", true);
+  
+    // do not allow a second request while the first one is still running
+    classifyButton.disabled = isClassifying;
+    showMessage(
+      isClassifying
+        ? "Image selected. Waiting for the current classification to finish."
+        : "Image ready to classify."
+    );
   }
-});
+
+  startCameraButton.addEventListener("click", async () => {
+    if (cameraStarting) return;
+  
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showMessage(
+        "Camera access is unavailable. You can upload an image instead.",
+        true
+      );
+      return;
+    }
+  
+    cameraStarting = true;
+    startCameraButton.disabled = true;
+  
+    const requestVersion = ++cameraRequestVersion;
+    stopCamera();
+  
+    try {
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+      });
+  
+      // an upload or page exit may have happened while permission was pending
+      if (requestVersion !== cameraRequestVersion) {
+        newStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+  
+      stream = newStream;
+      camera.srcObject = stream;
+      camera.hidden = false;
+      preview.hidden = true;
+      placeholder.hidden = true;
+      captureButton.disabled = false;
+  
+      // The previous image is no longer the active selection.
+      selectionVersion += 1;
+      selectedFile = null;
+      classifyButton.disabled = true;
+  
+      showMessage("Camera ready. Take a photo when you’re ready.");
+    } catch (error) {
+      if (requestVersion === cameraRequestVersion) {
+        showMessage(
+          "Could not access your camera. You can upload an image instead.",
+          true
+        );
+      }
+    } finally {
+      cameraStarting = false;
+      startCameraButton.disabled = false;
+    }
+  });
 
 captureButton.addEventListener("click", () => {
   if (!camera.videoWidth || !camera.videoHeight) {
@@ -114,7 +162,7 @@ imageInput.addEventListener("change", (event) => {
     displayFile(file, "upload");
   }
 
-  // Allow the same file to be selected again.
+  // allow the same file to be selected again
   imageInput.value = "";
 });
 
@@ -150,33 +198,51 @@ function displayResult(result) {
 }
 
 classifyButton.addEventListener("click", async () => {
-  if (!selectedFile) return;
-
-  classifyButton.disabled = true;
-  classifyButton.textContent = "Classifying…";
-  showMessage("Analyzing your image. This may take a moment.");
-
-  try {
-    const formData = new FormData();
-    formData.append("image", selectedFile);
-    formData.append("source", selectedSource);
-
-    const response = await fetch("/api/classify", {
-      method: "POST",
-      body: formData,
-    });
-
-    const result = await readResponse(response);
-    displayResult(result);
-    showMessage("Classification complete.");
-    await refreshDashboard();
-  } catch (error) {
-    showMessage(error.message || "Could not classify the image.", true);
-  } finally {
-    classifyButton.disabled = false;
-    classifyButton.textContent = "Classify image ↗";
-  }
-});
+    if (!selectedFile || isClassifying) return;
+  
+    const fileToClassify = selectedFile;
+    const sourceToClassify = selectedSource;
+    const requestSelectionVersion = selectionVersion;
+  
+    isClassifying = true;
+    classifyButton.disabled = true;
+    classifyButton.textContent = "Classifying…";
+    showMessage("Analyzing your image. This may take a moment.");
+  
+    try {
+      const formData = new FormData();
+      formData.append("image", fileToClassify);
+      formData.append("source", sourceToClassify);
+  
+      const response = await fetch("/api/classify", {
+        method: "POST",
+        body: formData,
+      });
+  
+      const result = await readResponse(response);
+  
+      // only show this prediction if the same image is still selected
+      if (requestSelectionVersion === selectionVersion) {
+        displayResult(result);
+        showMessage("Classification complete.");
+      }
+  
+      // a successful classification is saved even if the selection changed
+      await refreshDashboard();
+    } catch (error) {
+      if (requestSelectionVersion === selectionVersion) {
+        showMessage(error.message || "Could not classify the image.", true);
+      }
+    } finally {
+      isClassifying = false;
+      classifyButton.disabled = !selectedFile;
+      classifyButton.textContent = "Classify image ↗";
+  
+      if (requestSelectionVersion !== selectionVersion && selectedFile) {
+        showMessage("Image ready to classify.");
+      }
+    }
+  });
 
 function formatDate(value) {
   const date = new Date(value);
@@ -257,27 +323,43 @@ function renderStats(rows) {
   });
 }
 
-async function loadSection(url, container, render) {
-  try {
-    const response = await fetch(url);
-    const data = await readResponse(response);
-    render(data);
-  } catch (error) {
-    container.textContent = `Unable to load data: ${error.message}`;
+async function loadSection(url, container, render, requestVersion) {
+    try {
+      const response = await fetch(url);
+      const data = await readResponse(response);
+  
+      // ignore data from an older refresh
+      if (requestVersion !== refreshVersion) return;
+  
+      render(data);
+    } catch (error) {
+      // an older failure should not replace a newer result either
+      if (requestVersion !== refreshVersion) return;
+  
+      container.textContent = `Unable to load data: ${error.message}`;
+    }
   }
-}
-
-async function refreshDashboard() {
-  await Promise.all([
-    loadSection("/api/history", historyContainer, renderHistory),
-    loadSection("/api/stats", statsContainer, renderStats),
-  ]);
-}
+  
+  async function refreshDashboard() {
+    const requestVersion = ++refreshVersion;
+  
+    await Promise.all([
+      loadSection("/api/history", historyContainer, renderHistory, requestVersion),
+      loadSection("/api/stats", statsContainer, renderStats, requestVersion),
+    ]);
+  }
 
 document.querySelector("#refresh").addEventListener("click", refreshDashboard);
 window.addEventListener("pagehide", () => {
-  stopCamera();
-  if (previewUrl) URL.revokeObjectURL(previewUrl);
-});
+    cameraRequestVersion += 1;
+    selectionVersion += 1;
+    refreshVersion += 1;
+    stopCamera();
+  
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+    }
+  });
 
 refreshDashboard();
